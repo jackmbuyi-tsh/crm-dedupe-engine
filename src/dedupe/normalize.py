@@ -48,13 +48,17 @@ def phone(raw: str | None) -> str | None:
     return digits if len(digits) == 10 else None
 
 
+# Webmail providers that ignore dots in the local part.
+DOTLESS_DOMAINS = {"gmail.com": "gmail.com", "googlemail.com": "gmail.com"}
+
+
 def email(raw: str | None) -> str | None:
     if not raw or "@" not in raw:
         return None
     local, _, domain = raw.strip().lower().rpartition("@")
     local = local.split("+")[0]
-    if domain in ("gmail.com", "googlemail.com"):
-        local, domain = local.replace(".", ""), "gmail.com"
+    if domain in DOTLESS_DOMAINS:
+        local, domain = local.replace(".", ""), DOTLESS_DOMAINS[domain]
     return f"{local}@{domain}" if local and "." in domain else None
 
 

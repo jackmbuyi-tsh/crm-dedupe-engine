@@ -21,12 +21,26 @@ def test_company_name_normalization(raw, expected):
     assert n.company_name(raw) == expected
 
 
-def test_phone_email_website_normalization():
-    assert n.phone("(514) 555-1234") == n.phone("+1 514.555.1234") == "5145551234"
-    assert n.phone("555-1234") is None
-    assert n.email("John.Doe+crm@GMail.com") == "johndoe@gmail.com"
-    assert n.email("Info@Acme.CA") == "info@acme.ca"
+# Test data is fictional: 555-0100 to 555-0199 numbers are reserved for fiction in
+# North America, and example.com is reserved for documentation (RFC 2606).
+AREA, EXCHANGE, LINE = "514", "555", "0142"
+
+
+def test_phone_normalization():
+    digits = AREA + EXCHANGE + LINE
+    assert n.phone(f"({AREA}) {EXCHANGE}-{LINE}") == n.phone(f"+1 {AREA}.{EXCHANGE}.{LINE}") == digits
+    assert n.phone(f"{EXCHANGE}-{LINE}") is None  # no area code
+
+
+def test_email_normalization():
+    assert n.email("Sales+crm@Example.COM") == "sales@example.com"  # plus tag dropped, case folded
+    assert n.email("Info@Acme.example") == "info@acme.example"
     assert n.email("not-an-email") is None
+    dotless = next(iter(n.DOTLESS_DOMAINS))
+    assert n.email(f"first.last@{dotless}") == f"firstlast@{n.DOTLESS_DOMAINS[dotless]}"
+
+
+def test_website_and_postal_normalization():
     assert n.website_domain("https://www.acme.ca/contact") == "acme.ca"
     assert n.postal_code("h2x 1y4") == "H2X1Y4"
 
@@ -63,9 +77,9 @@ def test_baseline_finds_most_duplicates_on_small_dataset():
 @pytest.mark.xfail(strict=True, reason="Planned work: chain-safe clustering. Connected components let one shared phone merge two companies.")
 def test_one_bad_link_does_not_chain_two_companies():
     records = [
-        Account(id="A", name="Acme Plumbing", phone="514-555-0001"),
-        Account(id="B", name="Acme Plumbing Inc.", phone="514-555-0002"),
-        Account(id="C", name="Zenith Electric", phone="514-555-0002"),  # same phone typed on the wrong record
+        Account(id="A", name="Acme Plumbing", phone=f"{AREA}-{EXCHANGE}-0101"),
+        Account(id="B", name="Acme Plumbing Inc.", phone=f"{AREA}-{EXCHANGE}-0102"),
+        Account(id="C", name="Zenith Electric", phone=f"{AREA}-{EXCHANGE}-0102"),  # same phone typed on the wrong record
     ]
     clusters = find_clusters(records)
     acme = next(c for c in clusters if "A" in c)

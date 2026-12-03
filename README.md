@@ -1,16 +1,33 @@
 # crm-dedupe-engine
 
-Finds and merges duplicate accounts and contacts in a CRM: "Acme Inc." vs
-"ACME Incorporated", the same company entered by sales and support with a typo
-in the phone, a record with the right email on the wrong company. Then it
-merges them with a full audit trail and undo.
+An engine that finds and merges duplicate accounts and contacts in a CRM. On Salesforce projects, duplicates are one of the first things clients complain about: "Acme Inc." and "ACME Incorporated", the same person entered by sales and by support with a typo in the email, a company that moved. Built-in duplicate rules catch the obvious cases and miss the rest. This engine covers:
+- **blocking**, so 5 million records aren't all compared with each other: only plausible pairs get scored
+- **fuzzy matching** on names, addresses, phones and emails, with normalization (abbreviations, accents, formats)
+- **clustering**: if A matches B and B matches C, are A and C the same? Avoiding giant false clusters is the hard part
+- **survivorship rules**: which value wins for each field (newest, most complete, from a trusted source)
+- **merge with full audit and undo**, re-pointing related records (contacts, opportunities) to the surviving record
+
+## The hard problem
+
+Chain-safe clustering at scale: one wrong link (a phone typed on the wrong record) must not merge two real companies, while blocking must stay cheap enough for 5 million records without losing true duplicates.
 
 ## Targets
 
-- precision and recall both above 95% on a generated dataset with known duplicates
+- precision and recall both above 95% on a generated dataset with known duplicates (typos, abbreviations, swapped fields), measured automatically
 - full run on 5 million records in under 15 minutes on 4 cores
 - a new record checked against existing data in under 50 ms
 - every merge can be undone exactly, related records included
+
+## Plan
+
+1. Data model, normalization (names, companies, phones, emails, addresses), dataset generator with known duplicates, evaluator for precision and recall.
+2. Blocking strategies and pair scoring; measure recall lost to blocking.
+3. Clustering with safeguards against chaining, survivorship rules, merge with audit and undo.
+4. Incremental matching for new records, performance at 5 million records, property-based tests.
+
+## Stack
+
+Python 3.12, NumPy, PostgreSQL (records, candidate pairs, merge history), SQLAlchemy 2, FastAPI, pydantic, pytest and hypothesis. String similarity (Jaro-Winkler, token-based) is written in the project, so nothing depends on packages that may be missing from the mirror. There's no real customer data; everything is generated with known answers, and test data uses reserved fictional numbers and example.com addresses. No internet, GPU or Docker needed.
 
 ## Status
 
